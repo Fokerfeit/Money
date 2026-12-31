@@ -83,6 +83,16 @@ console.log('\n── Phone bug 5: Seal Forged card has no blank gaps ──');
   check(/Your seal is forged\./.test(SF) && /1,000,000 is waiting in the Common Treasury\./.test(SF) && /Enter your beta code, then press IGNITE to claim your founding share\./.test(SF), 'all three sentences are still there, word for word');
 }
 
+console.log('\n── Seal Forged pins the domain strip (floating label used to sit over the green check) ──');
+{
+  const i4 = SRC.indexOf('if (onboardingStep === 4) {');
+  const head = SRC.slice(i4, SRC.indexOf('<View style={s.fullCenter}>', i4));
+  check(head.length > 50 && /<ScreenWrapper domainBar=\{false\}>/.test(head), 'Seal Forged: floating domain label switched off (domainBar={false})');
+  check(/<SafeAreaView style=\{s\.root\}>[\s\S]*<DomainStrip \/>[\s\S]*<KeyboardSafe/.test(head) && head.indexOf('<SafeAreaView') < head.indexOf('<DomainStrip />') && head.indexOf('<DomainStrip />') < head.indexOf('<KeyboardSafe'), 'order: SafeAreaView → DomainStrip → KeyboardSafe, so the strip is pinned ABOVE the scrolling content and can never overlap the ✓');
+  check((head.match(/<DomainStrip \/>/g) || []).length === 1, 'exactly one strip on the screen (no doubled label)');
+  check(/<CheckSeal size=\{80\} \/>/.test(SRC.slice(i4, SRC.indexOf('✦ NETWORK', i4))), 'the green ✓ itself is still there (success screen)');
+}
+
 console.log('\n── Phone bug 6: no pre-ticked ✓ before anything is done ──');
 {
   const S3 = (() => { const i = SRC.indexOf('if (onboardingStep === 3) {'); const j = SRC.indexOf('if (onboardingStep === 35) {', i); return SRC.slice(i, j); })();

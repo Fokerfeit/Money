@@ -2888,8 +2888,10 @@ function AppInner() {
   // ── Step 4: Seal Complete → Formation begins ──────────────────────────
   if (onboardingStep === 4) {
     return (
-      <ScreenWrapper>
+      <ScreenWrapper domainBar={false}>
       <SafeAreaView style={s.root}>
+        {/* pinned above the scroll (same fix as the wallet / About / Oath) — the floating label used to sit over the green check */}
+        <DomainStrip />
         {/* KeyboardSafe (items 6 + 8): this screen was a fixed, NON-scrollable View — on a
             small phone the IGNITE button sat under the nav bar and the keyboard hid the code. */}
         <KeyboardSafe contentContainerStyle={{ flexGrow: 1 }}>
