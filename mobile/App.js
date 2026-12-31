@@ -600,6 +600,20 @@ const TabBar = ({ model, onSelect }) => {
   );
 };
 
+// ── TermBox — an Oath tick-box ──────────────────────────────────────────────
+// Ticked = gold fill + gold border + bold dark tick + a soft gold glow made of two
+// stacked translucent rings (Android-safe: no shadow/elevation needed).
+// Unticked = a dim outline with NO fill, so the two states are obvious at a glance.
+const TermBox = ({ checked }) => (
+  <View style={s.termBoxWrap}>
+    {checked ? <View pointerEvents="none" style={s.termGlowOuter} /> : null}
+    {checked ? <View pointerEvents="none" style={s.termGlowInner} /> : null}
+    <View nativeID={checked ? 'term-checked' : 'term-unchecked'} style={[s.termBox, checked ? s.termBoxChecked : s.termBoxOff]}>
+      {checked ? <Text style={s.termCheck}>✓</Text> : null}
+    </View>
+  </View>
+);
+
 // A clear way out of Back up (50) / Restore (51), where the tab bar is hidden.
 const BackButton = ({ label, onPress }) => (
   <TouchableOpacity onPress={onPress} accessibilityRole="button" activeOpacity={0.75} style={s.backBtn}>
@@ -2635,8 +2649,10 @@ function AppInner() {
     ];
     const allChecked = termChecks.every(Boolean);
     return (
-      <ScreenWrapper>
+      <ScreenWrapper domainBar={false}>
       <SafeAreaView style={s.root}>
+        {/* pinned above the scroll (same fix as the wallet / About) — the floating label used to sit over "THE OATH" */}
+        <DomainStrip />
         <ScrollView contentContainerStyle={s.onboardScroll}>
           <View style={s.onboardCenter}>
 
@@ -2663,30 +2679,25 @@ function AppInner() {
 
             <View style={[s.onboardCard, glassOnboardCard]}>
               <Text style={s.onboardCardTitle}>THE OATH</Text>
-              <Text style={{ color: '#7A5C3A', fontSize: 12, marginBottom: 12 }}>
-                Your keys never leave your phone. Press each tablet to swear:
-              </Text>
+              <View style={{ marginBottom: 12 }}>
+                <Text style={{ color: '#7A5C3A', fontSize: 12 }}>Your keys never leave your phone.</Text>
+                <Text style={{ color: '#7A5C3A', fontSize: 12, marginTop: 6 }}>Press each tablet to swear:</Text>
+              </View>
               {TERMS.map((term, i) => (
                 <TouchableOpacity
                   key={i}
                   style={s.termRow}
                   onPress={() => setTermChecks(prev => { const n = [...prev]; n[i] = !n[i]; return n; })}
                 >
-                  <View
-                    nativeID={termChecks[i] ? 'term-checked' : 'term-unchecked'}
-                    style={[s.termBox, termChecks[i] && s.termBoxChecked, glassTermBox]}
-                  >
-                    {termChecks[i] && <Text style={s.termCheck}>✓</Text>}
-                  </View>
+                  <TermBox checked={termChecks[i]} />
                   {i === TERMS.length - 1 ? (
-                    <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                      <Text style={s.termText}>{'Swear: one seal per human —'}</Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
-                        <Text style={[s.termText, s.termInline]}>{'any forgery voids your '}</Text>
-                        <MoneySymbol size={14} color="#D4AF37" style={{ marginHorizontal: 2 }} />
-                        <Text style={[s.termText, s.termInline, { color: '#D4AF37', fontWeight: 'bold' }]}>{'MONEY'}</Text>
-                      </View>
-                    </View>
+                    // One plain <Text>: the logo is an inline element and MONEY a nested <Text>, so the
+                    // whole sentence wraps like normal text (no row / flex tricks — those cut it off on Android).
+                    <Text style={s.termText}>
+                      {term.replace(/ MONEY$/, ' ')}
+                      <MoneySymbol size={13} color="#D4AF37" />
+                      <Text style={s.termBrand}>{' MONEY'}</Text>
+                    </Text>
                   ) : (
                     <Text style={s.termText}>{term}</Text>
                   )}
@@ -2731,7 +2742,7 @@ function AppInner() {
       <SafeAreaView style={s.root}>
         <ScrollView contentContainerStyle={s.onboardScroll}>
           <View style={s.onboardCenter}>
-            <View style={{ marginBottom: 16 }}><CheckSeal size={80} /></View>
+            <View style={{ marginBottom: 16, alignItems: 'center', justifyContent: 'center' }}><SealMedallion size={80} /></View>
             <Text style={s.onboardTitle}>Forge Your Seal</Text>
             <Text style={s.onboardSub}>Seal your identity with your {authLabel.toLowerCase()}.</Text>
             <View style={[s.onboardCard, glassOnboardCard]}>
@@ -2765,7 +2776,7 @@ function AppInner() {
       <SafeAreaView style={s.root}>
         <ScrollView contentContainerStyle={s.onboardScroll}>
           <View style={s.onboardCenter}>
-            <View style={{ marginBottom: 16 }}><CheckSeal size={80} /></View>
+            <View style={{ marginBottom: 16, alignItems: 'center', justifyContent: 'center' }}><SealMedallion size={80} /></View>
             <Text style={s.onboardTitle}>Seal Set</Text>
             <Text style={s.onboardSub}>Confirm your identity with your {authLabel.toLowerCase()}.</Text>
             <View style={[s.onboardCard, glassOnboardCard]}>
@@ -2891,12 +2902,12 @@ function AppInner() {
           <Text style={s.onboardSub}>Phone lock ✅</Text>
           <View style={[s.onboardCard, glassOnboardCard]}>
             <Text style={s.onboardCardTitle}>YOUR STAR IS READY</Text>
-            <Text style={s.onboardBody}>Your seal is forged.{'\n\n'}</Text>
-            <View style={{ flexDirection:'row', alignItems:'flex-start', marginBottom:8 }}>
+            <Text style={[s.onboardBody, { marginBottom: 10 }]}>Your seal is forged.</Text>
+            <View style={{ flexDirection:'row', alignItems:'flex-start', marginBottom:10 }}>
               <MoneySymbol size={13} color="#B8956A" style={{ marginRight:4, marginTop:2 }} />
               <Text style={[s.onboardBody, { flex:1 }]}>1,000,000 is waiting in the Common Treasury.</Text>
             </View>
-            <Text style={s.onboardBody}>{'\n'}Enter your beta code, then press IGNITE to claim your founding share.</Text>
+            <Text style={s.onboardBody}>Enter your beta code, then press IGNITE to claim your founding share.</Text>
           </View>
 
           {/* Network picker (beta): TESTNET pre-selected on entry (see the step-4
@@ -3994,22 +4005,15 @@ const s = StyleSheet.create({
 
   // Terms / Oath
   termRow:        { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
-  termBox: {
-    width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: 'rgba(212,175,55,0.3)',
-    borderTopColor: 'rgba(255,255,255,0.10)', borderTopWidth: 1.5,
-    borderBottomColor: 'rgba(0,0,0,0.6)', borderBottomWidth: 3,
-    marginRight: 12, alignItems: 'center', justifyContent: 'center', marginTop: 2,
-    backgroundColor: 'rgba(20,10,0,0.72)',
-    shadowColor: '#D4AF37', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.18, shadowRadius: 6, elevation: 4,
-  },
-  termBoxChecked: {
-    backgroundColor: '#D4AF37', borderColor: '#D4AF37',
-    shadowColor: '#D4AF37', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.6, shadowRadius: 8, elevation: 6,
-  },
-  termCheck: { color: '#160B00', fontWeight: 'bold', fontSize: 14 },
+  termBoxWrap: { width: 34, height: 34, marginRight: 8, marginTop: -2, alignItems: 'center', justifyContent: 'center' },
+  termGlowOuter: { position: 'absolute', width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(212,175,55,0.14)' },
+  termGlowInner: { position: 'absolute', width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(212,175,55,0.28)' },
+  termBox: { width: 26, height: 26, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  termBoxOff: { backgroundColor: 'transparent', borderColor: 'rgba(212,175,55,0.35)' },
+  termBoxChecked: { backgroundColor: '#D4AF37', borderColor: '#F1D98A' },
+  termCheck: { color: '#160B00', fontWeight: '900', fontSize: 18, lineHeight: 20, includeFontPadding: false },
   termText:  { color: '#8B7355', fontSize: 13, flex: 1, lineHeight: 20 },
-  // a termText that sizes to its own words (so the logo can sit right after it); NOT `flex: 0` — on web that collapses it to zero width
-  termInline: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  termBrand: { color: '#D4AF37', fontWeight: 'bold' },
 
   // ── Camera / face scan ──────────────────────────────────────────────────
   cameraContainer:      { flex: 1, backgroundColor: '#060300', alignItems: 'center' },

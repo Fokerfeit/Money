@@ -196,7 +196,7 @@ console.log('\n  (7) the five tabs');
   check(/if \(aboutInline\) await closeAboutScreen\(\); else setMainTab\('wallet'\);/.test(stripped) && /mainTab !== 'wallet'/.test(fnText(stripped, /\/\/ "I have a beta code" from the wallet[\s\S]*?\[showAboutScreen, mainTab\]\);/) || stripped), 'beta code: wallet → Wallet tab, focus the code box; first launch → continue setup');
   check(/if \(!showAboutScreen && !\(onboardingStep === 0 && mainTab === 'human'\)\) return undefined;/.test(stripped), 'the human check re-reads status on the Human tab (and on the first-launch About)');
   const nonAbout = [...SRC.matchAll(/<ScreenWrapper domainBar=\{false\}>/g)].length;
-  check(nonAbout === 2, 'domainBar={false} stays on exactly two screens: the wallet shell and the first-launch About');
+  check(nonAbout === 3, 'domainBar={false} stays on exactly three screens: the wallet shell, the first-launch About and the Oath (each pins a DomainStrip instead)');
 }
 
 // ── Decorative layers (HoloFX / GlowOrbs) never cover the tab bar ──

@@ -36,14 +36,63 @@ const init = SRC.match(/const \[termChecks, setTermChecks\] = useState\((\[[^\]]
 check(init && JSON.parse(init[1]).length === TERMS.length && JSON.parse(init[1]).every((v) => v === false), 'checkbox state has one unchecked box per tablet (so "SWEAR ALL" still gates correctly)');
 check(/const allChecked = termChecks\.every\(Boolean\)/.test(OATH), 'the continue button still needs every tablet ticked');
 
-console.log('\n── Oath tablet 3: logo no longer breaks the sentence ──');
+console.log('\n── Oath tablet 2 (the swear sentence): ONE plain <Text> — no row / flex tricks ──');
 const last = OATH.slice(OATH.indexOf('i === TERMS.length - 1'), OATH.indexOf(') : (', OATH.indexOf('i === TERMS.length - 1')));
-check(/flexWrap: 'wrap'/.test(last), 'the line holding the logo wraps as a whole instead of stretching');
-check(/<Text style=\{\[s\.termText, s\.termInline\]\}>\{'any forgery voids your '\}<\/Text>/.test(last), '"any forgery voids your" is sized to its own words (termInline) — it no longer swallows the row and pushes the logo away');
-check(/<MoneySymbol[^>]*\/>\s*\n\s*<Text style=\{\[s\.termText, s\.termInline, \{ color: '#D4AF37', fontWeight: 'bold' \}\]\}>\{'MONEY'\}/.test(last), 'logo + "MONEY" sit together straight after "your"');
-const inl = (SRC.match(/termInline:\s*\{([^}]*)\}/) || [])[1] || '';
-check(/flexGrow: 0/.test(inl) && /flexShrink: 1/.test(inl) && /flexBasis: 'auto'/.test(inl) && !/\bflex:/.test(inl), 'termInline = flexGrow 0 / shrink 1 / basis auto — NOT the `flex: 0` shorthand (that collapses the text to zero width on web; caught in the render)');
-check(/'Swear: one seal per human —'/.test(last), 'first half of the sentence is on its own line above');
+check(/<Text style=\{s\.termText\}>\s*\n\s*\{term\.replace\(\/ MONEY\$\/, ' '\)\}\s*\n\s*<MoneySymbol[^>]*\/>\s*\n\s*<Text style=\{s\.termBrand\}>\{' MONEY'\}<\/Text>\s*\n\s*<\/Text>/.test(last),
+  'the whole sentence is one <Text>: words, then the logo inline, then a nested gold "MONEY" <Text>');
+check(!/flexDirection|flexWrap|termInline|flex: ?0|<View/.test(last.replace(/<MoneySymbol[^>]*\/>/, '')), 'no row, no wrap, no flex override, no wrapping <View> around the sentence (that layout is what cut it off on Android)');
+check(!/termInline/.test(SRC), 'the old termInline style is gone');
+check(/termBrand: *\{[^}]*#D4AF37[^}]*bold/.test(SRC), 'the nested MONEY word is gold + bold');
+{ // executed: the pieces re-assemble into the exact sentence, nothing dropped
+  const head = TERMS[TERMS.length - 1].replace(/ MONEY$/, ' ');
+  check(head + 'MONEY' === 'Swear: one seal per human — any forgery voids your MONEY', 'EXECUTED: head + logo + "MONEY" reassemble to "Swear: one seal per human — any forgery voids your MONEY"');
+  check(head === 'Swear: one seal per human — any forgery voids your ', 'EXECUTED: the text before the logo ends in a space, so the logo sits right after "your"');
+}
+
+console.log('\n── Phone bug 2: Oath tick-boxes ──');
+check(/const TermBox = \(\{ checked \}\)/.test(SRC) && /<TermBox checked=\{termChecks\[i\]\} \/>/.test(OATH), 'tick-boxes are drawn by one TermBox component driven by the checked state');
+{
+  const css = (name) => (SRC.match(new RegExp('\\n  ' + name + ': *\\{([^}]*)\\}')) || [])[1] || '';
+  const on = css('termBoxChecked'), off = css('termBoxOff'), chk = css('termCheck'), box = css('termBox');
+  check(/backgroundColor: '#D4AF37'/.test(on) && /borderColor: '#[0-9A-Fa-f]{6}'/.test(on), 'TICKED: solid gold fill + a gold border');
+  check(/backgroundColor: 'transparent'/.test(off) && /borderColor: 'rgba\(212,175,55,0\.[0-9]+\)'/.test(off), 'UNTICKED: transparent (no fill) + a dim gold outline');
+  check(/fontWeight: '900'/.test(chk) && /color: '#160B00'/.test(chk) && Number((chk.match(/fontSize: (\d+)/) || [])[1]) >= 16, 'the tick is bold, dark and big enough to read');
+  check(!/shadow|elevation/.test(box + on + off), 'the box styles use no shadow/elevation (they render unpredictably on Android)');
+  const TB = SRC.slice(SRC.indexOf('const TermBox ='), SRC.indexOf('// A clear way out of Back up'));
+  check(/checked \? <View pointerEvents="none" style=\{s\.termGlowOuter\}/.test(TB) && /checked \? <View pointerEvents="none" style=\{s\.termGlowInner\}/.test(TB), 'the soft gold glow = two stacked translucent rings, drawn ONLY when ticked');
+  check(/termGlowOuter:[^}]*rgba\(212,175,55,0\.1/.test(SRC) && /termGlowInner:[^}]*rgba\(212,175,55,0\.2/.test(SRC), 'glow rings are translucent gold (outer fainter than inner)');
+  check(/style=\{\[s\.termBox, checked \? s\.termBoxChecked : s\.termBoxOff\]\}/.test(TB) && !/glassTermBox/.test(TB + OATH), 'the ticked style is applied LAST and no glass style can override its fill (that override is why ticked looked untouched on the phone)');
+}
+
+console.log('\n── Phone bug 3: intro on two lines ──');
+check(/>Your keys never leave your phone\.<\/Text>\s*\n\s*<Text[^>]*>Press each tablet to swear:<\/Text>/.test(OATH), '"Your keys never leave your phone." and "Press each tablet to swear:" are two separate lines');
+check(!/leave your phone\. Press/.test(SRC), 'no run-together version is left');
+
+console.log('\n── Phone bug 4: Oath pins the domain strip ──');
+{
+  const head = OATH.slice(OATH.indexOf('return ('), OATH.indexOf('<ScrollView'));
+  check(/<ScreenWrapper domainBar=\{false\}>/.test(head) && /<DomainStrip \/>/.test(head), 'Oath: floating label switched off and a DomainStrip pinned ABOVE the ScrollView');
+  check(head.indexOf('<SafeAreaView') >= 0 && head.indexOf('<SafeAreaView') < head.indexOf('<DomainStrip />') && OATH.indexOf('<DomainStrip />') < OATH.indexOf('<ScrollView'), 'order: SafeAreaView → DomainStrip → ScrollView (so scrolled content can never slide under the label)');
+}
+
+console.log('\n── Phone bug 5: Seal Forged card has no blank gaps ──');
+{
+  const SF = (() => { const i = SRC.indexOf('if (onboardingStep === 4) {'); const j = SRC.indexOf('✦ NETWORK', i); return i >= 0 && j > i ? SRC.slice(i, j) : ''; })();
+  check(SF.length > 500 && SF.includes('Seal Forged'), 'Seal Forged screen found');
+  check(!/\\n/.test(SF), 'no "\\n" line-break characters anywhere in the Seal Forged card (each was a blank gap)');
+  check(/Your seal is forged\./.test(SF) && /1,000,000 is waiting in the Common Treasury\./.test(SF) && /Enter your beta code, then press IGNITE to claim your founding share\./.test(SF), 'all three sentences are still there, word for word');
+}
+
+console.log('\n── Phone bug 6: no pre-ticked ✓ before anything is done ──');
+{
+  const S3 = (() => { const i = SRC.indexOf('if (onboardingStep === 3) {'); const j = SRC.indexOf('if (onboardingStep === 35) {', i); return SRC.slice(i, j); })();
+  const S35 = (() => { const i = SRC.indexOf('if (onboardingStep === 35) {'); const j = SRC.indexOf('if (onboardingStep === 4) {', i); return SRC.slice(i, j); })();
+  const S4 = (() => { const i = SRC.indexOf('if (onboardingStep === 4) {'); const j = SRC.indexOf('✦ NETWORK', i); return SRC.slice(i, j); })();
+  check(S3.includes('Forge Your Seal') && !/CheckSeal/.test(S3) && /<SealMedallion size=\{80\} \/>/.test(S3), '"Forge Your Seal" (step 3) shows the neutral seal medallion, not a ✓');
+  check(S35.includes('Seal Set') && !/CheckSeal/.test(S35) && /<SealMedallion size=\{80\} \/>/.test(S35), 'step 35 (before the lock is confirmed) shows the neutral medallion too');
+  check(/<CheckSeal size=\{80\} \/>/.test(S4) && S4.includes('Seal Forged'), '✓ is kept ONLY on "Seal Forged", i.e. after success');
+  check((stripped.match(/<CheckSeal /g) || []).length === 1, 'CheckSeal is used on exactly one screen');
+}
 
 console.log('\n── Seal Forged ──');
 check(/<Text style=\{s\.onboardSub\}>Phone lock ✅<\/Text>/.test(SRC), 'Seal Forged shows "Phone lock ✅"');
@@ -55,7 +104,7 @@ check(!/invite code/i.test(stripped), 'no "invite code" in anything the user can
 check(!/Allow face capture|Allow device check/.test(SRC), 'old oath strings are gone from the file');
 
 console.log('\n── Rulings: Oath card, step-3 screen, no face-capture claims ──');
-check(/Your keys never leave your phone\. Press each tablet to swear:/.test(SRC), 'Oath card says "Your keys never leave your phone."');
+check(/>Your keys never leave your phone\.<\/Text>/.test(SRC), 'Oath card says "Your keys never leave your phone."');
 check(!/stored raw|Only hashes/i.test(stripped), 'the "Nothing is stored raw. Only hashes." claim is gone');
 const STEP35 = (() => { const i = SRC.indexOf('if (onboardingStep === 35) {'); const j = SRC.indexOf('onPress={testPin}', i); return i >= 0 && j > i ? SRC.slice(i, j) : ''; })();
 check(STEP35.length > 200, 'step 35 screen found');
